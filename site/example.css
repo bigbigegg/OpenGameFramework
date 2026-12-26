@@ -1,0 +1,19 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:#f4faff;background:radial-gradient(ellipse at 65% 0,#38467a,transparent 65%),linear-gradient(123deg,#102c3c,#0a1327);font:15px/1.55 system-ui;min-height:100dvh;overflow:hidden}
+button,input,select,textarea{font:inherit}
+button,input{border-radius:9px;padding:.65em 1em;color:inherit;background:#12263f;border:1px solid #aed3ff50}
+button{cursor:pointer}
+button:hover{border-color:#99f5e1}
+#lobby,#dfMenu{position:fixed;inset:0;margin:auto;width:min(410px,92vw);height:max-content;max-height:94dvh;overflow:auto;padding:30px;border-radius:20px;color:inherit;background:#0b192de8;box-shadow:0 28px 100px #03051262;border:1px solid #9ed3ea42}
+#lobby small{letter-spacing:.13em;color:#97efdf}
+#lobby h1{font-size:36px;margin:14px 0 4px}
+#lobby p,#lobby label{color:#bfd0e5}
+#lobby label{display:block;margin-top:16px}
+#lobby input:not([type=checkbox]){width:100%;margin-top:6px}
+#lobby output{display:block;color:#ffda92}
+#enter,#dfMenu button{margin:14px 0 0;width:100%}
+#enter{background:#91f2d7;color:#091d32;font-weight:bold}
+#stage canvas{display:block;touch-action:none}
+#help{position:fixed;inset:12px auto auto 12px;max-width:95vw;padding:6px 12px;border-radius:12px;background:#0a1628ce;font-size:13px}
+#help button{padding:4px 9px;margin-left:8px}

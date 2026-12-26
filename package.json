@@ -1,0 +1,10 @@
+{
+  "name": "open-game-framework",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/dream-*.cjs"
+  },
+  "devDependencies": {
+    "three": "0.174.0"
+  }
+}

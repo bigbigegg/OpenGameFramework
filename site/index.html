@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenGameFramework · 造梦师</title>
+<link rel="stylesheet" href="example.css">
+<body class="mode-dream">
+<main id="stage"></main>
+<form id="lobby">
+  <small>OPENGAMEFRAMEWORK　/　交互示例</small>
+  <h1>造梦师</h1>
+  <p>在简化的校园里体验实时创作。所有参与者都需要管理员权限。</p>
+  <label id="credentials">管理员密码<input id="password" type="password" autocomplete="current-password" required></label>
+  <label>房间号<input id="room" inputmode="numeric" pattern="[0-9]{6}" placeholder="留空创建新梦境"></label>
+  <label><input id="share" type="checkbox"> 允许其他管理员加入新房间</label>
+  <button id="enter" type="submit" disabled>创建梦境</button>
+  <output id="notice" role="status"></output>
+</form>
+<div id="help" hidden><strong id="title"></strong>　WASD 移动 · 拖动环视 · 双击指向 · F2 创作 · Esc 菜单
+<button id="logout">退出登录</button></div>
+<button id="night" hidden></button>
+<script src="campus-net.js"></script>
+<script src="game-menu.js"></script>
+<script src="dream-adapter.js"></script>
+<script type="module" src="example.js"></script>
+</body></html>

@@ -1,0 +1,17 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+node_modules/
+.env*
+*.sqlite*
+*.db
+*.log
+*.jsonl
+*.pem
+*.key
+*-sk
+secrets/
+server/admin.json
+server/room_state.json

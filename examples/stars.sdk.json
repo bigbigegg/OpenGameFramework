@@ -1,0 +1,24 @@
+{
+  "sdk": "2",
+  "title": "厚德楼的金色星雨",
+  "vars": {},
+  "rules": [
+    {
+      "when": "building.enter",
+      "building": "27",
+      "floor": 1,
+      "actions": [
+        {"type": "npc.spawn", "group": "向导组", "name": "向导", "building": "27", "floor": 1, "count": 5},
+        {"type": "quest.start", "building": "27", "floor": 1, "count": 3, "countEntry": true, "text": "探索三个不同的办公室"}
+      ]
+    },
+    {
+      "when": "quest.complete",
+      "actions": [
+        {"type": "atmosphere", "light": "night", "weather": "stars",
+         "particle": {"shape": "star", "color": "#FFD45A", "size": 1.5}},
+        {"type": "ui.broadcast", "text": "探索完成，抬头看看夜空！"}
+      ]
+    }
+  ]
+}
