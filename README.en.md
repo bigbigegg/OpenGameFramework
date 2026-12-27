@@ -8,6 +8,14 @@ OpenGameFramework (OGF) is an AI-native framework for building game worlds. The 
 
 This repository contains the Python runtime, AI authoring service, browser components, multiplayer reference server, map tools, and examples extracted from the Dream Architect (造梦师) game mode. You can run the first example offline without a model account.
 
+## Gameplay demo · A library turns into a robot and takes off
+
+The room owner points a wand at the library and asks the AI assistant to turn it into a robot and make it fly. Once the owner publishes the change, the building assembles into a robot and lifts off. Later, the owner places a 10-meter-tall character on campus and adds four companions nearby.
+
+[![The library transformed into a robot hovering over campus](examples/media/dream-campus.jpg)](examples/media/dream-campus.mp4?raw=true)
+
+[▶ View the full video (1 min · MP4 · 6 MB)](examples/media/dream-campus.mp4?raw=true) · Recorded in Dream Architect mode in the full campus game.
+
 ## One Map. Infinite Games.
 
 If you’ve played CrossFire (CF), you may know modes like Elimination, Team Deathmatch, Ghost Mode, and Mutation Mode. Imagine keeping the same map while **the room owner and AI decide together how to play and what it takes to win.**
