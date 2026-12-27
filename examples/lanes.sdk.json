@@ -1,0 +1,281 @@
+{
+  "sdk": "2",
+  "title": "双塔水晶战",
+  "vars": {
+    "波次": 0
+  },
+  "rules": [
+    {
+      "when": "room.start",
+      "actions": [
+        {
+          "type": "faction.create",
+          "id": "东队",
+          "color": "#3B82F6",
+          "capacity": 5,
+          "home": "东门",
+          "enemies": [
+            "西队"
+          ],
+          "attack": {
+            "range": 8,
+            "damage": 12,
+            "cooldown": 1
+          }
+        },
+        {
+          "type": "faction.create",
+          "id": "西队",
+          "color": "#EF4444",
+          "capacity": 5,
+          "home": "西门",
+          "enemies": [
+            "东队"
+          ],
+          "attack": {
+            "range": 8,
+            "damage": 12,
+            "cooldown": 1
+          }
+        },
+        {
+          "type": "route.create",
+          "id": "北路",
+          "stops": [
+            "东门",
+            "西侧林荫道",
+            "格致楼双塔",
+            "西门"
+          ]
+        },
+        {
+          "type": "route.create",
+          "id": "中路",
+          "stops": [
+            "东门",
+            "中轴路",
+            "西门"
+          ]
+        },
+        {
+          "type": "route.create",
+          "id": "南路",
+          "stops": [
+            "东门",
+            "东侧外环道",
+            "操场西侧",
+            "西门"
+          ]
+        },
+        {
+          "type": "entity.define",
+          "id": "东水晶",
+          "hp": 735,
+          "limit": 1,
+          "faction": "东队",
+          "speed": 0.2,
+          "height": 3,
+          "appearance": "crystal"
+        },
+        {
+          "type": "entity.define",
+          "id": "西水晶",
+          "hp": 735,
+          "limit": 1,
+          "faction": "西队",
+          "speed": 0.2,
+          "height": 3,
+          "appearance": "crystal"
+        },
+        {
+          "type": "entity.define",
+          "id": "东小兵",
+          "hp": 40,
+          "limit": 12,
+          "faction": "东队",
+          "speed": 12,
+          "height": 1.2,
+          "lifetime": 180,
+          "appearance": "robot",
+          "attack": {
+            "range": 6,
+            "damage": 8,
+            "cooldown": 1
+          }
+        }
+      ]
+    },
+    {
+      "when": "room.start",
+      "actions": [
+        {
+          "type": "entity.define",
+          "id": "西小兵",
+          "hp": 40,
+          "limit": 12,
+          "faction": "西队",
+          "speed": 12,
+          "height": 1.2,
+          "lifetime": 180,
+          "appearance": "robot",
+          "attack": {
+            "range": 6,
+            "damage": 8,
+            "cooldown": 1
+          }
+        },
+        {
+          "type": "entity.spawn",
+          "id": "东水晶",
+          "at": "东门"
+        },
+        {
+          "type": "entity.spawn",
+          "id": "西水晶",
+          "at": "西门"
+        },
+        {
+          "type": "timer.interval",
+          "timer": "出兵",
+          "seconds": 30
+        },
+        {
+          "type": "objective",
+          "text": "摧毁对方水晶基地"
+        },
+        {
+          "type": "ui.broadcast",
+          "text": "双方水晶已就位，小兵即将出发！"
+        }
+      ]
+    },
+    {
+      "when": "room.start",
+      "actions": [
+        {
+          "type": "entity.spawn",
+          "id": "东小兵",
+          "route": "北路",
+          "count": 2
+        },
+        {
+          "type": "entity.spawn",
+          "id": "东小兵",
+          "route": "中路",
+          "count": 2
+        },
+        {
+          "type": "entity.spawn",
+          "id": "东小兵",
+          "route": "南路",
+          "count": 2
+        },
+        {
+          "type": "entity.spawn",
+          "id": "西小兵",
+          "route": "北路",
+          "count": 2,
+          "reverse": true
+        },
+        {
+          "type": "entity.spawn",
+          "id": "西小兵",
+          "route": "中路",
+          "count": 2,
+          "reverse": true
+        },
+        {
+          "type": "entity.spawn",
+          "id": "西小兵",
+          "route": "南路",
+          "count": 2,
+          "reverse": true
+        },
+        {
+          "type": "add",
+          "var": "波次",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "when": "timer",
+      "timer": "出兵",
+      "repeat": true,
+      "actions": [
+        {
+          "type": "entity.spawn",
+          "id": "东小兵",
+          "route": "北路",
+          "count": 2
+        },
+        {
+          "type": "entity.spawn",
+          "id": "东小兵",
+          "route": "中路",
+          "count": 2
+        },
+        {
+          "type": "entity.spawn",
+          "id": "东小兵",
+          "route": "南路",
+          "count": 2
+        },
+        {
+          "type": "entity.spawn",
+          "id": "西小兵",
+          "route": "北路",
+          "count": 2,
+          "reverse": true
+        },
+        {
+          "type": "entity.spawn",
+          "id": "西小兵",
+          "route": "中路",
+          "count": 2,
+          "reverse": true
+        },
+        {
+          "type": "entity.spawn",
+          "id": "西小兵",
+          "route": "南路",
+          "count": 2,
+          "reverse": true
+        },
+        {
+          "type": "add",
+          "var": "波次",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "when": "entity.destroyed",
+      "entity": "西水晶",
+      "actions": [
+        {
+          "type": "timer.cancel",
+          "timer": "出兵"
+        },
+        {
+          "type": "finish",
+          "text": "西水晶被摧毁，东队获胜！"
+        }
+      ]
+    },
+    {
+      "when": "entity.destroyed",
+      "entity": "东水晶",
+      "actions": [
+        {
+          "type": "timer.cancel",
+          "timer": "出兵"
+        },
+        {
+          "type": "finish",
+          "text": "东水晶被摧毁，西队获胜！"
+        }
+      ]
+    }
+  ]
+}

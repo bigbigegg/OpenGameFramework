@@ -32,7 +32,9 @@ The owner could even borrow an idea from a MOBA like League of Legends and turn 
 
 > “Make the two school gates our bases. Send a wave of minions down each of three lanes every 30 seconds. Five players per team. Destroy the other base to win.”
 
-**What can you play today?** Golden Star Shower below already combines building entry, NPC spawning, a shared exploration quest, and a weather change. The competitive scenarios illustrate OGF’s vision. To run them, the host game and SDK still need to expose the relevant systems for teams, combat, respawning, lane movement, and win conditions.
+**Try the three-lane match today.** In the local demo, press F2, open **梦境清单 → 导入 JSON** (World inventory → Import JSON), paste the [three-lane example](examples/lanes.sdk.json), and publish. Each side has five seats and starts with six units. A timer attempts to reinforce each lane every 30 seconds. Players control movement, the server resolves attacks automatically, and destroying the opposing crystal wins the match. Manual aiming and mid-match team changes still require additional support.
+
+You can also import [a projectile tower](docs/verification/projectile.json), [a cooperative delivery](docs/verification/courier.json), [a two-site round game](docs/verification/rounds.json), or [three synchronized performers](examples/ensemble.sdk.json). Edit the landmarks, interaction times, round outcomes, or joint keyframes and preview the changes. All examples use SDK 2. Loading one is an explicit import, independent of AI authoring.
 
 ## Run your first world
 
@@ -78,7 +80,7 @@ OGF does not search your machine for credentials. Set the relevant environment v
 | `WORLD_AGENT_URL` and `WORLD_AGENT_MODEL` | Select a compatible chat endpoint and model. Set `WORLD_AGENT_KEY` separately if required. Custom endpoints never receive the default service’s key file credentials. |
 | `WORLD_VOICE_KEY_FILE` | Path to the key file for optional character speech synthesis |
 
-The chat service receives the request, recent messages, the current work, and relevant scene context. The speech service receives dialogue lines. Both services may incur charges. See [service configuration and data handling](guides/extensions.md#服务端配置与隔离).
+The chat service receives the request, recent messages, the world brief, selected edit history, the current work, and relevant scene context. The speech service receives dialogue lines. Both services may incur charges. See [service configuration and data handling](guides/extensions.md#服务端配置与隔离).
 
 ## How a request becomes gameplay
 
@@ -96,7 +98,7 @@ flowchart LR
 
 | Goal | Start here |
 | --- | --- |
-| Explore the 12 events, 21 actions, and their limits | [Architecture](guides/OpenGameFramework.md) · [Capability catalog](server/extensions/capabilities.py) |
+| Explore the 18 events, 30 actions, and their limits | [Architecture](guides/OpenGameFramework.md) · [Capability catalog](server/extensions/capabilities.py) |
 | Write or edit rules | [Authoring guide](guides/extensions.md) · [SDK examples, world definitions, and patches](schemas/dream/) |
 | Connect an AI assistant | [Conversation](server/extensions/conversation.py) · [Model transport](server/extensions/provider.py) · [Editing commands](server/extensions/compose.py) |
 | Reuse the server logic | [Reference server](server/app.py) · [Room adapter](server/extensions/bridge.py) · [Runtime](server/extensions/runtime.py) · [Rule interpreter](server/extensions/logic.py) |

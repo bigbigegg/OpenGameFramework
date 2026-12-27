@@ -32,7 +32,9 @@ OpenGameFramework（OGF）是一套 AI Native 游戏世界框架。房主在游�
 
 > 「两个校门分别是双方基地，沿三条路每 30 秒派出一队小兵。每队五人，摧毁对方基地就赢。」
 
-**当前能玩到哪一步？** 下方的「金色星雨」已经能把进入建筑、生成角色、团队探索和天气变化串成一局游戏。上面的对战场景展示了框架的目标。要让它们实际运行，宿主游戏和 SDK 还需提供相应的阵营、战斗、复活、兵线推进和胜负判定能力。
+**现在可以直接试这场对战。** 在本地演示中按 F2，打开「梦境清单 → 导入 JSON」，粘贴[三路对战](examples/lanes.sdk.json)并发布。每队最多 5 人。双方开局各派出 6 个单位，之后每 30 秒尝试增援。攻击由服务器自动判定，玩家可以走位。摧毁水晶即获胜。手动瞄准和玩家变更阵营仍需扩展。
+
+还可以导入[防御塔](docs/verification/projectile.json)、[合作交付](docs/verification/courier.json)、[双点攻防](docs/verification/rounds.json)或[三人编舞](examples/ensemble.sdk.json)。这些作品使用相同的 SDK 2 规则。可修改地标、交互时长、回合结局或关节关键帧，再重新预览。运行时和对话服务都不会自动加载这些示例。
 
 ## 先运行一个世界
 
@@ -73,7 +75,7 @@ python -m server.app
 | `WORLD_AGENT_URL` 和 `WORLD_AGENT_MODEL` | 选择兼容的对话端点与模型，可另配 `WORLD_AGENT_KEY`，不会继承默认服务的文件凭据 |
 | `WORLD_VOICE_KEY_FILE` | 可选的在线角色配音服务密钥文件路径 |
 
-对话会将愿望、近期消息、作品和必要的场景信息发送给所选服务。语音合成会发送台词。两者都可能产生费用。详见[数据与服务配置](guides/extensions.md#服务端配置与隔离)。
+对话会将愿望、近期消息、世界设定、选取的创作记录、作品和必要的场景信息发送给所选服务。语音合成会发送台词。两者都可能产生费用。详见[数据与服务配置](guides/extensions.md#服务端配置与隔离)。
 
 ## 从愿望到运行
 
@@ -91,7 +93,7 @@ flowchart LR
 
 | 想做什么 | 从这里开始 |
 | --- | --- |
-| 理解 12 个事件、21 个动作和能力边界 | [框架架构](guides/OpenGameFramework.md) · [能力清单](server/extensions/capabilities.py) |
+| 理解 18 个事件、30 个动作和能力边界 | [框架架构](guides/OpenGameFramework.md) · [能力清单](server/extensions/capabilities.py) |
 | 编写或修改作品 | [创作指南](guides/extensions.md) · [SDK 示例、世界定义和补丁](schemas/dream/) |
 | 接入 AI 助手 | [对话](server/extensions/conversation.py) · [模型传输](server/extensions/provider.py) · [编辑指令](server/extensions/compose.py) |
 | 复用服务器逻辑 | [参考宿主](server/app.py) · [房间适配器](server/extensions/bridge.py) · [运行时](server/extensions/runtime.py) · [规则解释器](server/extensions/logic.py) |

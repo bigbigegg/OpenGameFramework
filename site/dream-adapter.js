@@ -218,7 +218,7 @@
     }
     for (const file of ["dream-guide", "dream-wand", "dream-terrain", "dream-model", "dream-actors", "dream-props",
                         "dream-panels", "dream-mech", "dream-cameras", "dream-debug", "dream-preview", "dream-inventory",
-                        "dream-studio", "dream-flight", "dream-world", "dream-host", "dream-voice"]) {
+                        "dream-studio", "dream-flight", "dream-world", "dream-interactions", "dream-entities", "dream-host", "dream-voice"]) {
       if (!loaded.has(file)) {
         loaded.set(file, new Promise((resolve, reject) => {
           const script = document.createElement("script");

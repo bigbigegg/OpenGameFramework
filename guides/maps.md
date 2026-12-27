@@ -10,7 +10,7 @@
 python3 -B tools/check-map.py
 ```
 
-示例包含 12 栋楼的 206 个室内空间、816 个出生点和 35 栋可独立起飞的建筑。检查器核对室内定位、出生点的地面与净空、室外导航网格长度、建筑名称和网格归属。最后输出的 `mapRevision` 是室内目录的 Git blob 标识，用于 WorldSpec。它不覆盖建筑目录、碰撞数据或场景模型。
+示例包含 12 栋楼的 206 个室内空间、816 个室内出生点、24 个室外地标和 35 栋可独立起飞的建筑。检查器核对室内定位、出生点的地面与净空、室外导航网格长度、每个地标附近的 10 个可用出生点、建筑名称和网格归属。最后输出的 `mapRevision` 是室内目录的 Git blob 标识，用于 WorldSpec。它不覆盖建筑目录、碰撞数据或场景模型。
 
 ## 宿主需要提供什么
 
@@ -21,9 +21,12 @@ python3 -B tools/check-map.py
 | [室内目录](../maps/zh1z/world.json) | 按建筑编号和楼层列出旋转矩形。每间记录入口、中心、弧度角、宽深、类型和最多四个出生点。房间顺序影响旧脚本的引用 |
 | [建筑目录](../site/dream-buildings.json) | 每栋独立建筑带 `pivot`、`size`、`yaw` 和场景根节点名 `roots`。部分跨楼网格需要按 `part` 分割。客户端负责隐藏和恢复实体与碰撞 |
 | [室内几何](../server/defense_geometry.bin.gz) | [几何查询](../server/defense_geometry.py)读取支撑面和遮挡位图。水平间隔 0.5 米，垂直间隔 0.25 米，高度范围为 0 到 48 米，不含 48 米 |
+| [室外地标](../maps/zh1z/landmarks.json) | 地名对应近似的 `[x,z]`。服务器在连通网格上选取落点和出生点，路线按顺序连接地标 |
 | [室外网格](../server/nav_grid.json) | 提供 `minX`、`minZ`、`cell`、`cols`、`rows` 和 Base64 编码的 `bits`。索引为 `x列 × rows + z行`，每字节从低位开始，1 表示可行走 |
 
 两套建筑目录可以不同。例如图书馆有独立楼体，适合起飞，但尚无室内任务区域。更换地图时也需要调整 [world.py](../server/extensions/world.py) 的地标、创作提示、客户端的选取逻辑、示例脚本和地图相关测试。新增室内数据后先检查引用的房间编号，再更新 WorldSpec 里的 `metadata.mapRevision`。
+
+室外规则可以通过 `logic.compile_script(script, terrain=adapter)` 接入另一套几何数据。[MapAdapter](../server/extensions/navigation.py) 提供地标定位、沿途寻路、出生点分配和视线检查。参考[跨地图测试](../tests/test_dream_entities.py)可在不改规则的情况下切换这些查询。默认寻路实现使用 1 米网格，替换地图时应同时更新地标目录和对话上下文。
 
 ## 重新生成示例数据
 

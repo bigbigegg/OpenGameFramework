@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from server import defense_geometry
-from server.extensions import flight, walking, world, worldspec
+from server.extensions import flight, navigation, walking, world, worldspec
 
 
 def check():
@@ -13,6 +13,12 @@ def check():
     if min(grid["cols"], grid["rows"], grid["cell"]) <= 0 or (
             len(grid["bits"]) != (grid["cols"] * grid["rows"] + 7) // 8):
         raise ValueError("Unexpected navigation grid dimensions")
+    if not navigation.LANDMARKS:
+        raise ValueError("Empty landmark catalog")
+    for name in navigation.LANDMARKS:
+        sites = navigation.spawns(name, 10)
+        if len(set(sites)) != 10 or not all(walking._outdoor(*p) for p in sites):
+            raise ValueError(f"Invalid outdoor spawns near {name}")
     roots = set()
     for key, block in flight.BLOCKS.items():
         if not block["roots"] or not all(math.isfinite(v) and v > 0 for v in block["size"]):
@@ -39,6 +45,7 @@ def check():
         raise ValueError("Empty map catalog")
     print(f"{len(world.BUILDINGS)} indoor buildings, {rooms} spaces, {spawns} spawn points")
     print(f"{len(flight.BLOCKS)} flight buildings, {len(roots)} mesh roots")
+    print(f"{len(navigation.LANDMARKS)} outdoor landmarks")
     print(f"mapRevision {worldspec.MAP_REVISION}")
 
 

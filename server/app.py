@@ -29,6 +29,7 @@ ROOM_IDLE_DESTROY_S = 600
 OWNER_GRACE_S = 30
 SEAT_S = 180
 DREAM_MAX_ROOMS = 10
+DREAM_CAPACITY = 10
 SESSION_SECONDS = 8 * 3600
 NAME_PATTERN = re.compile(r"^[A-Za-z0-9_\u4e00-\u9fff]{1,14}$")
 # Keep the legacy 11-byte record for small positions. Reserve 0xffff as a
@@ -110,7 +111,7 @@ class Room:
     owner_guest: str = field(default="", repr=False)
     owner_deadline: float | None = None
     visibility: str = "public"
-    max_players: int = 6
+    max_players: int = DREAM_CAPACITY
     reservations: dict = field(default_factory=dict)
     kicked_until: dict = field(default_factory=dict)
     last_members: tuple | None = None
@@ -364,6 +365,10 @@ class CampusHub:
             if room.owner_deadline is None or time.monotonic() < room.owner_deadline:
                 return
             owner = players[0]
+        if room.runtime and room.owner_guest != owner.guest:
+            # Private design notes do not transfer with control of the room.
+            room.runtime.clear_editor()
+            room.runtime.forget()
         room.owner_id, room.owner_name = owner.id, owner.name
         room.owner_guest = owner.guest
         room.owner_deadline = None

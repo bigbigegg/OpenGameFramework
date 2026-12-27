@@ -8,14 +8,15 @@ from collections import deque
 from copy import deepcopy
 from dataclasses import dataclass, field
 
-from . import encounters, flight, walking, world
+from . import encounters, entities as simulation, flight, interactions, navigation, walking, world
 
 REGIONS = ("building.enter", "zone.enter", "zone.leave")
 EVENTS = ("room.start", "player.enter", "player.leave", "player.death", *REGIONS,
-          "timer", "player.choice", "object.near", "npc.near", "quest.complete")
+          "timer", "player.choice", "object.near", "npc.near", "quest.complete", *simulation.EVENTS, *interactions.EVENTS)
 OPS = {"==": operator.eq, "!=": operator.ne, ">": operator.gt, ">=": operator.ge,
        "<": operator.lt, "<=": operator.le}
 ACTIONS = {
+    **simulation.ACTIONS,
     "building.transform": ("building", "form", "motion"),
     "set": ("var", "value"), "add": ("var", "value"),
     "timer.start": ("timer", "seconds"), "timer.cancel": ("timer",),
@@ -33,7 +34,7 @@ ACTIONS = {
     "object.create": ("id", "kind", "height", "origin"),
     "object.remove": ("id",),
 }
-OPTIONAL = {"npc.spawn": ("zone", "name", "appearance"), "objective": ("building", "floor", "zone"),
+OPTIONAL = {**simulation.OPTIONAL, "npc.spawn": ("zone", "name", "appearance"), "objective": ("building", "floor", "zone"),
             "object.create": ("offset", "name"), "atmosphere": ("particle",),
             "building.transform": ("appearance",)}
 MAX_NPCS = 30
@@ -186,18 +187,119 @@ def _validate_prop(action):
         raise ValueError("不支持的模型动画")
     if action.get("motion") == "walk" and action["height"] > 3:
         raise ValueError("行走造物高度最多 3 米，请先缩小造物")
-    return _validate_parts(action["parts"])
+    animated = "animation" in action
+    cost = _validate_parts(action["parts"], articulated=animated)
+    if animated:
+        if action.get("motion") == "walk":
+            raise ValueError("自动步态和自编关节动画不能同时使用")
+        _validate_animation(action["animation"], action["parts"])
+    return cost
 
 
-def _validate_parts(parts, *, flight_model=False):
+def _track_moves(track, duration, loop):
+    keys = track["keys"]
+    if type(keys) is not list or not 2 <= len(keys) <= 24:
+        raise ValueError("每条轨道需 2 至 24 个关键帧")
+    limits = track.get("limits", [[-360, 360]] * 3)
+    if type(limits) is not list or len(limits) != 3:
+        raise ValueError("关节 limits 需按 XYZ 提供三组角度范围")
+    for pair in limits:
+        if type(pair) is not list or len(pair) != 2:
+            raise ValueError("关节角度范围为 [下限,上限]")
+        _number(pair[0], -360, 360)
+        _number(pair[1], pair[0], 360)
+    blend = track.get("blend")
+    if "blend" in track and (type(blend) is not list or len(blend) != len(keys)):
+        raise ValueError("blend 必须与 keys 逐帧对应")
+    poses = []
+    for i, frame in enumerate(keys):
+        if type(frame) is not list or len(frame) != 4:
+            raise ValueError("关键帧格式为 [时间,绕X度数,绕Y度数,绕Z度数]")
+        _number(frame[0], 0, duration)
+        if (not i and frame[0] != 0) or (i and frame[0] <= keys[i-1][0]):
+            raise ValueError("关键帧必须从 0 开始，时间严格递增")
+        angles = frame[1:]
+        for angle, (lo, hi) in zip(angles, limits):
+            _number(angle, lo, hi)
+        if blend:
+            other = blend[i]
+            if type(other) is not list or len(other) != 4:
+                raise ValueError("混合帧格式为 [权重,绕X度数,绕Y度数,绕Z度数]")
+            weight = other[0]
+            _number(weight, 0, 1)
+            for angle, (lo, hi) in zip(other[1:], limits):
+                _number(angle, lo, hi)
+            angles = [a*(1-weight) + b*weight for a, b in zip(angles, other[1:])]
+        poses.append(angles)
+    if loop and keys[-1][0] == duration and poses[-1] != poses[0]:
+        raise ValueError("循环动画末帧恰在周期结束时，角度需回到首帧，或省略末帧自动回到起点")
+    return any(pose != poses[0] for pose in poses[1:])
+
+
+def _validate_animation(clip, parts):
+    """A bounded rigid hierarchy in rest-pose model coordinates."""
+    _fields(clip, ("tracks",), ("seconds", "beats", "bpm", "loop", "delay"))
+    _number(clip.get("delay", 0), 0, 60)
+    if "seconds" in clip and not {"beats", "bpm"}.intersection(clip):
+        duration = seconds = clip["seconds"]
+    elif "seconds" not in clip and {"beats", "bpm"} <= clip.keys():
+        duration = clip["beats"]
+        _number(duration, 1, 128)
+        _number(clip["bpm"], 30, 300)
+        seconds = duration * 60 / clip["bpm"]
+    else:
+        raise ValueError("动画时长需选择 seconds 或同时填写 beats 和 bpm")
+    _number(seconds, .5, 60)
+    if type(clip.get("loop", True)) is not bool:
+        raise ValueError("动画 loop 只能为布尔值")
+    tracks = clip["tracks"]
+    if type(tracks) is not list or not 1 <= len(tracks) <= 16:
+        raise ValueError("一段动画需 1 至 16 个关节轨道")
+    # Reject remote pivots that could swing a tiny model across the whole map.
+    lo = [min(p["at"][i]-p["size"][i]/2 for p in parts) for i in range(3)]
+    hi = [max(p["at"][i]+p["size"][i]/2 for p in parts) for i in range(3)]
+    parents = {}
+    bound = {p["joint"] for p in parts if "joint" in p}
+    moving = False
+    for track in tracks:
+        _fields(track, ("id", "pivot", "keys"), ("parent", "limits", "blend"))
+        key = _identifier(track["id"])
+        if key in parents:
+            raise ValueError("动画关节 id 不可重复")
+        parents[key] = _identifier(track["parent"]) if "parent" in track else None
+        _vector(track["pivot"], -100, 100)
+        if any(v < a-(b-a) or v > b+(b-a) for v,a,b in zip(track["pivot"],lo,hi)):
+            raise ValueError("动画关节转轴离造型过远，请使用模型原始坐标")
+        moving |= _track_moves(track, duration, clip.get("loop", True))
+    if not moving:
+        raise ValueError("动画至少要有一个关节改变角度，请在首尾之间写出不同姿势，不能只填相同的起止角度")
+    for name in bound | set(parents):
+        path = set()
+        while name is not None:
+            if name not in parents:
+                raise ValueError(f"未声明的动画关节 {name}")
+            if name in path:
+                raise ValueError("动画关节的 parent 不能循环引用")
+            path.add(name)
+            name = parents[name]
+    unbound = parents.keys() - bound - set(parents.values())
+    if unbound:
+        raise ValueError("每个末端关节需用 parts 中的 joint 绑定部件，缺少绑定的关节为 " + "、".join(sorted(unbound)))
+
+
+def _validate_parts(parts, *, flight_model=False, articulated=False):
     if type(parts) is not list or not 1 <= len(parts) <= 32:
         raise ValueError("每个模型需要 1 至 32 个部件")
     optional = ("rotate", "finish", "radial")
+    if articulated:
+        optional += ("joint",)
     if flight_model:
         optional += ("mirrorX", "row")
     total = 0
     for part in parts:
         _fields(part, ("shape", "at", "size", "color"), optional)
+        if "joint" in part:
+            _identifier(part["joint"])
         if part["shape"] not in ("box", "sphere", "cylinder", "cone", "torus", "diamond"):
             raise ValueError("不支持的部件形状")
         if part.get("finish", "matte") not in ("matte", "metal", "glow", "glass"):
@@ -230,6 +332,8 @@ def _validate_parts(parts, *, flight_model=False):
 def _copy_prop(prop):
     # Copy the mutable vectors without expanding rows, mirrors or radial copies.
     result = prop.copy()
+    if "animation" in prop:
+        result["animation"] = deepcopy(prop["animation"])
     if "parts" in prop:
         result["parts"] = []
         for part in prop["parts"]:
@@ -299,6 +403,8 @@ def _create_prop(state, action, now):
             else:
                 yaw = math.degrees(math.atan2(pose[0]-x, pose[2]-z))
         prop.update(parts=action["parts"], yaw=yaw or 0, motion=action.get("motion", "none"))
+        if "animation" in action:
+            prop.update(animation=action["animation"], _start=now)
         if prop["motion"] == "walk" and key in state.routes:
             path, start = state.routes[key]
             prior = state.props.get(key, {})
@@ -315,7 +421,12 @@ def _create_prop(state, action, now):
 def refresh_props(plan, state, now=0):
     for key, action in plan.unique_props.items():
         if key in state.props:
+            previous = state.props[key]
             _create_prop(state, action, now)
+            # Changing the offset of a performer must preserve the ensemble clock.
+            if ("animation" in action and "animation" in previous and
+                    dict(previous["animation"], delay=0) == dict(action["animation"], delay=0)):
+                state.props[key]["_start"] = previous["_start"]
 
 
 def near_name(rule):
@@ -354,6 +465,7 @@ class Plan:
     world: dict | None = None
     quest: dict | None = None
     max_enemies: int = 0
+    definitions: simulation.Definitions | None = None
     intervals: dict = field(default_factory=dict)
     flights: tuple[str, ...] = ()
     flight_appearances: dict[str, dict] = field(default_factory=dict)
@@ -434,7 +546,7 @@ class Plan:
         return structure(self) == structure(other)
 
 
-def compile_script(script):
+def compile_script(script, *, terrain=navigation.CAMPUS):
     _fields(script, ("sdk", "title", "vars", "rules"), ("maxActionsPerTick",))
     _integer(script.get("maxActionsPerTick", 384), 1, 384)
     variables, rules = script["vars"], script["rules"]
@@ -467,6 +579,11 @@ def compile_script(script):
             optional += ("zone",)
         elif event in ("timer", "player.choice"):
             required += ("timer" if event == "timer" else "choice",)
+        elif event in interactions.EVENTS:
+            if interactions.EVENTS[event]:
+                required += (interactions.EVENTS[event],)
+        elif event in simulation.EVENTS:
+            required += ("entity",)
         elif event == "object.near":
             required += ("object", "distance")
         elif event == "npc.near":
@@ -495,6 +612,11 @@ def compile_script(script):
                     raise ValueError("未知的探索任务状态")
                 needs_quest = True
                 continue
+            if isinstance(cond, dict) and cond.keys() == {"alive", "value"}:
+                _identifier(cond["alive"])
+                if type(cond["value"]) is not bool:
+                    raise ValueError("alive 条件的 value 必须为布尔值")
+                continue
             _fields(cond, ("var", "op", "value"))
             if _identifier(cond["var"]) not in variables or type(cond["op"]) is not str or cond["op"] not in OPS:
                 raise ValueError("未声明的变量或不支持的比较符")
@@ -514,7 +636,7 @@ def compile_script(script):
             if kind == "object.create":
                 if action.get("kind") == "model":
                     required += ("parts",)
-                    optional += ("yaw", "motion", "bubbles")
+                    optional += ("yaw", "motion", "bubbles", "animation")
                 else:
                     required += ("bubbles",)
                     optional += ("color",)
@@ -679,12 +801,16 @@ def compile_script(script):
     if cleared - waves.keys() or waves.keys() & groups.keys():
         raise ValueError("请使用独立且已声明的感染者组名")
     max_enemies = sum(w["maxAlive"] for w in waves.values())
+    definitions = simulation.compile_definitions(rules, actions, model_costs, terrain)
+    reserved = definitions.capacity if definitions else 0
     if max_enemies > encounters.MAX_ALIVE:
         raise ValueError("所有组活跃感染者总数最多 10")
     if sum(model_costs.values()) > MAX_MODEL_PARTS:
         raise ValueError(f"房间内所有模型展开后最多 {MAX_MODEL_PARTS} 个部件（含机体、NPC 和造物）")
     if near:
         _validate_near(rules, actions, near)
+    if reserved and sum(groups.values()) + max_enemies + reserved > MAX_NPCS:
+        raise ValueError(f"实体 limit 之和 {reserved} 加上 NPC 和感染者 {sum(groups.values())+max_enemies} 超过 30，请降低 limit")
     if len(timers) > 8 or sum(groups.values()) + max_enemies > MAX_NPCS:
         raise ValueError("最多 8 个计时器，各组 NPC 总数最多 30")
     offsets, count = {}, 0
@@ -692,12 +818,12 @@ def compile_script(script):
         offsets[group] = count
         count += size
     # Copy only after strict depth and size validation. Action keys stay stable across text edits.
-    script, actions, quest = deepcopy((script, actions, quest))
+    script, actions, quest, definitions = deepcopy((script, actions, quest, definitions))
     # The plan owns the validated models. Keep only clocks in per-tick state.
     looks = {a["building"]: a["appearance"] for a in actions.values()
              if a["type"] == "building.transform" and "appearance" in a}
     return Plan(script, locations, handlers, actions, points, offsets, count, tuple(near),
-                quest=quest, max_enemies=max_enemies, intervals=intervals, flights=tuple(flights),
+                quest=quest, definitions=definitions, max_enemies=max_enemies, intervals=intervals, flights=tuple(flights),
                 flight_appearances=looks)
 
 
@@ -727,6 +853,7 @@ class State:
     routes: dict | None = None
     particle: dict | None = None
     atmosphere_key: tuple | None = None
+    scene: simulation.Scene | None = None
 
     def atmosphere(self, key, action):
         self.atmosphere_key = key
@@ -743,7 +870,8 @@ class State:
                      self.placements.copy(), {k: v.copy() for k, v in self.enemies.items()},
                      self.serial, self.waves, self.positions.copy(), self.visited.copy(), self.quest_status,
                      self.flight_started.copy(), self.routes.copy() if self.routes is not None else None,
-                     deepcopy(self.particle) if self.particle else None, self.atmosphere_key)
+                     deepcopy(self.particle) if self.particle else None, self.atmosphere_key,
+                     self.scene.copy() if self.scene else None)
 
 
 def migrate(old, new, state, now):
@@ -768,6 +896,8 @@ def dispatch(plan, state, events, now, *, voices=None):
         return []
     if state.routes is None:
         prepare_walks(plan, state)
+    if plan.definitions and not state.scene:
+        state.scene = simulation.Scene(plan.definitions)
     if not state.vars:
         state.vars.update(plan.script["vars"])
     if len(events) > 64:
@@ -779,6 +909,15 @@ def dispatch(plan, state, events, now, *, voices=None):
     clocks = [("timer", None, None, None, k) for _, k in due]
     # A last room visited at the deadline wins over reinforcement in this tick.
     pending = deque(list(events) + clocks if plan.quest else clocks + list(events))
+    if state.scene:
+        state.scene.expire(now)
+        # Resolve simultaneous signals by authored rule order, independent of
+        # which actor the simulation happened to update first.
+        def priority(signal):
+            return next((i for i in plan.handlers.get(signal[0], ())
+                         if plan.script["rules"][i].get(interactions.EVENTS.get(signal[0], "entity")) == signal[4]), len(plan.script["rules"]))
+        pending.extendleft(reversed(sorted(state.scene.events, key=priority)))
+        state.scene.events.clear()
     skip_entry = None
     while pending:
         event, building, floor, zone, key = pending.popleft()
@@ -810,7 +949,12 @@ def dispatch(plan, state, events, now, *, voices=None):
                 continue
             if event in ("object.near", "npc.near") and (near_name(rule), rule["distance"]) != key:
                 continue
-            if not all(state.quest_status == c["quest"] if "quest" in c else
+            if event in interactions.EVENTS and rule.get(interactions.EVENTS[event]) != key:
+                continue
+            if event in simulation.EVENTS and rule["entity"] != key:
+                continue
+            if not all(state.scene.alive(c["alive"]) == c["value"] if "alive" in c else
+                       state.quest_status == c["quest"] if "quest" in c else
                        OPS[c["op"]](state.vars[c["var"]], c["value"]) for c in rule.get("if", ())):
                 continue
             if not rule.get("repeat", False):
@@ -820,7 +964,24 @@ def dispatch(plan, state, events, now, *, voices=None):
                 raise ValueError("单次更新动作过多")
             for j, action in enumerate(rule["actions"]):
                 kind = action["type"]
-                if kind == "building.transform":
+                if kind in simulation.DEFINITIONS:
+                    continue  # Validated declarations are available to every rule.
+                if kind == "round.next":
+                    if not state.scene.session.running:
+                        break
+                    state.scene.session.reset(state.scene)
+                    state.timers.clear()
+                    state.options.clear()
+                    state.fired.intersection_update(plan.handlers.get("room.start", ()))
+                    # Settle scores now, even if a departure prevents another start.
+                    pending.clear()
+                    pending.append(("round.end", None, None, None, None))
+                    break
+                if kind in simulation.ACTIONS:
+                    notice = state.scene.apply(action, now)
+                    if notice and len(messages) < 8:
+                        messages.append(notice)
+                elif kind == "building.transform":
                     state.flight_started.setdefault(action["building"], now)
                 elif kind in ("set", "add"):
                     var = action["var"]
@@ -876,10 +1037,20 @@ def dispatch(plan, state, events, now, *, voices=None):
                     state.objective = (i, j)
                     if kind == "finish":
                         state.finished = True
+                        if state.scene:
+                            state.scene.events.clear()
+                            state.scene.shots.clear()
+                            state.scene.projectiles.clear()
+                            state.scene.impacts.clear()
+                            if state.scene.session:
+                                state.scene.session.holds.clear()
+                                state.scene.session.offers.clear()
                         state.enemies.clear()
                         state.timers.clear()
                         state.options.clear()
                         return messages
+            if rule["actions"][-1]["type"] == "round.next":
+                break
         quest = plan.quest
         if event == "zone.enter" and quest and state.quest_status == "active":
             if ((building, floor) == (quest["building"], quest["floor"])
@@ -991,6 +1162,8 @@ def snapshot(plan, state, now):
                 terrain=[platform.copy() for platform in state.terrain.values()], overhead=overhead(state),
                 props=[walking.snapshot(_copy_prop(prop), now) for prop in state.props.values()],
                 light=state.light, weather=state.weather, options=[o.copy() for o in state.options])
+    if state.scene:
+        view["scene"] = state.scene.snapshot(now)
     if state.particle:
         view["particle"] = deepcopy(state.particle)
     if state.flight_started:
@@ -1088,6 +1261,8 @@ def simulate(plan, *, anchor=_UNPLACED, target=_UNPLACED, placements=None):
     result = dict(spawned=len(entities(plan, state)), finished=state.finished, fired=len(state.fired))
     if plan.quest:
         result.update(visited=len(state.visited), goal=plan.quest["count"], questStatus=state.quest_status)
+    if state.scene:
+        result["entities"] = len(state.scene.units)
     if plan.max_enemies:
         result.update(waves=state.waves, spawnedEnemies=state.serial)
     return result
