@@ -8,6 +8,24 @@ OpenGameFramework (OGF) is an AI-native framework for building game worlds. The 
 
 This repository contains the Python runtime, AI authoring service, browser components, multiplayer reference server, map tools, and examples extracted from the Dream Architect (造梦师) game mode. You can run the first example offline without a model account.
 
+## One Map. Infinite Games.
+
+If you’ve played CrossFire (CF), you may know modes like Elimination, Team Deathmatch, Ghost Mode, and Mutation Mode. Imagine keeping the same map while **the room owner and AI decide together how to play and what it takes to win.**
+
+Developers typically design multiplayer modes in advance. OGF’s goal is to let developers expose building blocks such as teams, damage, respawning, and scoring so that room owners can combine them through conversation. Here’s how one owner might change the rules between matches in the same room.
+
+| What the owner says | How the game changes |
+| --- | --- |
+| “Split us into red and blue teams. Respawn players after three seconds. First team to 100 kills wins.” | **Team Deathmatch.** Both teams race to reach the score limit. |
+| “Keep the teams, but give everyone one life per round. Wipe out the other team to win the round. Best of five.” | **Elimination.** Both the respawn rules and the win condition change. |
+| “Drop the teams. Pick one player at random to start infected. Anyone the infected touch joins their side. If any humans survive five minutes, the humans win.” | **Infection survival.** Players switch sides during the match, and survival decides the outcome. |
+
+The owner could even borrow an idea from a MOBA like League of Legends and turn the campus into a battlefield.
+
+> “Make the two school gates our bases. Send a wave of minions down each of three lanes every 30 seconds. Five players per team. Destroy the other base to win.”
+
+**What can you play today?** Golden Star Shower below already combines building entry, NPC spawning, a shared exploration quest, and a weather change. The competitive scenarios illustrate OGF’s vision. To run them, the host game and SDK still need to expose the relevant systems for teams, combat, respawning, lane movement, and win conditions.
+
 ## Run your first world
 
 Use Python 3.9 or later. We recommend Python 3.11. The commands below use Bash or Zsh.
