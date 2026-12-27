@@ -1,0 +1,98 @@
+# OpenGameFramework
+
+[简体中文](README.md) | **English**
+
+**Turn an idea into multiplayer gameplay you can run, edit, and roll back.**
+
+OpenGameFramework (OGF) is an AI-native framework for building game worlds. The room owner points at something in the game and tells the assistant what should happen. The assistant drafts rules using the map, the room’s existing rules, and the Game SDK. Once the owner approves the draft, the server updates that room for everyone in it. The server handles events and timers, so gameplay can continue without further model calls.
+
+This repository contains the Python runtime, AI authoring service, browser components, multiplayer reference server, map tools, and examples extracted from the Dream Architect (造梦师) game mode. You can run the first example offline without a model account.
+
+## Run your first world
+
+Use Python 3.9 or later. We recommend Python 3.11. The commands below use Bash or Zsh.
+
+```sh
+git clone https://github.com/bigbigegg/OpenGameFramework.git
+cd OpenGameFramework
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r server/requirements.txt
+python -m examples.stars
+```
+
+[Golden Star Shower](examples/stars.sdk.json) uses two rules. When a player enters a first-floor office in Houde Building 1, five guides appear and the team starts an exploration quest. When the team reaches its third distinct office, night falls and golden stars rain down. The [example program](examples/stars.py) visits offices 1, 2, 1, and 3 to verify that repeat visits do not count twice. It then disables the rules and rolls back to verify that the completed quest is restored.
+
+## Run the local demo
+
+Keep the Python environment active. The demo requires Node.js 22+ and a browser with WebGL 2 support. The password prompt hides your input and keeps the password out of your shell history.
+
+```sh
+npm ci
+export OGF_ADMIN_PASSWORD="$(python -c 'from getpass import getpass; print(getpass("Set a local admin password: "))')"
+python -m server.app
+```
+
+The demo interface and linked guides are currently in Chinese.
+
+1. Open the [local demo](http://127.0.0.1:8080/), enter the password you just set, leave the room number blank, and click **创建梦境** (Create room).
+2. Press **F2** to open the studio. Expand **手动工具** (Manual tools) and preview an example. To load your own work, choose **梦境清单 → 导入 JSON** (World inventory → Import JSON).
+3. Click **确认发布到当前房间** (Publish to this room). Press **Esc** to return to the scene and see the result.
+4. Press Ctrl+C in the terminal to stop the server. Run `unset OGF_ADMIN_PASSWORD` to clear the password from the current shell.
+
+The demo uses a simplified scene. The original game supplies the full campus GLB, lobby, other game modes, and administration dashboard. To integrate OGF into your game, see the [client guide](guides/client.md) and [map guide](guides/maps.md).
+
+### Optional AI services
+
+OGF does not search your machine for credentials. Set the relevant environment variables before starting the server. Keep key files outside the repository and static directories, and grant read access only to the service account.
+
+| Environment variable | Purpose |
+| --- | --- |
+| `WORLD_AGENT_KEY_FILE` | Path to the key file for the default chat service |
+| `WORLD_AGENT_URL` and `WORLD_AGENT_MODEL` | Select a compatible chat endpoint and model. Set `WORLD_AGENT_KEY` separately if required. Custom endpoints never receive the default service’s key file credentials. |
+| `WORLD_VOICE_KEY_FILE` | Path to the key file for optional character speech synthesis |
+
+The chat service receives the request, recent messages, the current work, and relevant scene context. The speech service receives dialogue lines. Both services may incur charges. See [service configuration and data handling](guides/extensions.md#服务端配置与隔离).
+
+## How a request becomes gameplay
+
+```mermaid
+flowchart LR
+  Host["Room owner points and describes"] --> Agent["Assistant drafts or asks questions"]
+  SDK["Map and SDK capabilities"] --> Agent
+  Agent --> Draft["Validate and simulate"]
+  JSON["Import JSON"] --> Draft
+  Draft --> Review["Owner previews and approves"]
+  Review --> Runtime["One RoomRuntime per room"]
+  Runtime --> Clients["Sync players in the room"]
+  Clients -->|Movement and interactions| Runtime
+```
+
+| Goal | Start here |
+| --- | --- |
+| Explore the 12 events, 21 actions, and their limits | [Architecture](guides/OpenGameFramework.md) · [Capability catalog](server/extensions/capabilities.py) |
+| Write or edit rules | [Authoring guide](guides/extensions.md) · [SDK examples, world definitions, and patches](schemas/dream/) |
+| Connect an AI assistant | [Conversation](server/extensions/conversation.py) · [Model transport](server/extensions/provider.py) · [Editing commands](server/extensions/compose.py) |
+| Reuse the server logic | [Reference server](server/app.py) · [Room adapter](server/extensions/bridge.py) · [Runtime](server/extensions/runtime.py) · [Rule interpreter](server/extensions/logic.py) |
+| Integrate your own scene | [Three.js adapter](site/dream-adapter.js) · [Map validator](tools/check-map.py) |
+
+## Scope and limits
+
+- **Access.** The reference server binds to `127.0.0.1:8080` for local development. Everyone must sign in as an administrator. Only the room owner can edit and publish. Sessions last eight hours in memory. Production deployments need their own authentication, networking, movement validation, and operations infrastructure.
+- **Isolation.** Rooms share a server process. Each room has its own rules, entities, conversations, timers, and version history. The server interprets restricted JSON, checks allowed operations, and enforces execution budgets. Rooms have no separate processes or hard memory limits.
+- **Persistence and privacy.** Empty rooms pause and expire after about ten minutes. Restarting the server clears live sessions. The server stores release records in local SQLite. Before-and-after scene captures are enabled by default. Uncheck **保存场景变更前后对照图** before publishing to disable them. Export JSON to keep your work. Keep diagnostic files and databases out of Git.
+- **Maps.** The current catalogs use the Zhuhai No. 1 High School example. A new map requires corresponding spatial definitions, baked data, and client models. See the [roadmap](guides/OpenGameFramework.md#后续方向).
+
+## Regression tests
+
+After installing the dependencies above, run these commands from the repository root. Tests use temporary services and simulated responses, so you do not need model credentials.
+
+```sh
+python tools/check-map.py
+python -m unittest discover -s tests -q
+npm test
+```
+
+## License and credits
+
+The framework code uses the repository’s [MIT license](LICENSE). The sample campus data comes from [revalue-o/zh1z-campus](https://github.com/revalue-o/zh1z-campus). See the [upstream license](maps/zh1z/LICENSE) and [map data attribution](guides/maps.md#数据来源). The browser demo installs [Three.js](https://threejs.org/) through npm.
