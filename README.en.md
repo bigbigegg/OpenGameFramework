@@ -2,43 +2,23 @@
 
 [简体中文](README.md) | **English**
 
-**Turn an idea into multiplayer gameplay you can run, edit, and roll back.**
+**Let players change the rules of a multiplayer game through conversation.**
 
-OpenGameFramework (OGF) is an AI-native framework for building game worlds. The room owner points at something in the game and tells the assistant what should happen. The assistant drafts rules using the map, the room’s existing rules, and the Game SDK. Once the owner approves the draft, the server updates that room for everyone in it. The server handles events and timers, so gameplay can continue without further model calls.
+OpenGameFramework (OGF) provides a rule system and a runtime for each room. Developers connect their map, characters, and interactions. The room owner tells the AI assistant, Xiaoyuan (小愿), how the game should work. The assistant drafts rules for the owner to review. Once published, the rules apply to everyone in the room. The server runs timers, resolves events, and synchronizes players without further model calls.
 
-This repository contains the Python runtime, AI authoring service, browser components, multiplayer reference server, map tools, and examples extracted from the Dream Architect (造梦师) game mode. You can run the first example offline without a model account.
+**What can you play on one map?** In one room, players deliver a handbook and trigger a snowfall. In another, two teams defend crystals and send units down three lanes every 30 seconds. Both rooms can run at the same time, independently. This repository uses Zhuhai No. 1 High School as its sample setting. You can supply your own [map data](guides/maps.md) and [client scene](guides/client.md).
+
+[Start the demo](#start-the-demo) · [Try the examples](#try-the-examples) · [Create with AI](#create-with-ai) · [Integrate OGF](#integrate-ogf)
 
 ## Gameplay demo · A library turns into a robot and takes off
 
-The room owner points a wand at the library and asks the AI assistant to turn it into a robot and make it fly. Once the owner publishes the change, the building assembles into a robot and lifts off. Later, the owner places a 10-meter-tall character on campus and adds four companions nearby.
-
 [![The library transformed into a robot hovering over campus](examples/media/dream-campus.jpg)](examples/media/dream-campus.mp4?raw=true)
 
-[▶ View the full video (1 min · MP4 · 6 MB)](examples/media/dream-campus.mp4?raw=true) · Recorded in Dream Architect mode in the full campus game.
+[▶ Watch the full demo (1 min · MP4 · 6 MB)](examples/media/dream-campus.mp4?raw=true) · Recorded in Dream Architect mode in the full campus game. The browser demo in this repository uses simplified buildings for the same transformation and takeoff.
 
-## One Map. Infinite Games.
+## Start the demo
 
-If you’ve played CrossFire (CF), you may know modes like Elimination, Team Deathmatch, Ghost Mode, and Mutation Mode. Imagine keeping the same map while **the room owner and AI decide together how to play and what it takes to win.**
-
-Developers typically design multiplayer modes in advance. OGF’s goal is to let developers expose building blocks such as teams, damage, respawning, and scoring so that room owners can combine them through conversation. Here’s how one owner might change the rules between matches in the same room.
-
-| What the owner says | How the game changes |
-| --- | --- |
-| “Split us into red and blue teams. Respawn players after three seconds. First team to 100 kills wins.” | **Team Deathmatch.** Both teams race to reach the score limit. |
-| “Keep the teams, but give everyone one life per round. Wipe out the other team to win the round. Best of five.” | **Elimination.** Both the respawn rules and the win condition change. |
-| “Drop the teams. Pick one player at random to start infected. Anyone the infected touch joins their side. If any humans survive five minutes, the humans win.” | **Infection survival.** Players switch sides during the match, and survival decides the outcome. |
-
-The owner could even borrow an idea from a MOBA like League of Legends and turn the campus into a battlefield.
-
-> “Make the two school gates our bases. Send a wave of minions down each of three lanes every 30 seconds. Five players per team. Destroy the other base to win.”
-
-**Try the three-lane match today.** In the local demo, press F2, open **梦境清单 → 导入 JSON** (World inventory → Import JSON), paste the [three-lane example](examples/lanes.sdk.json), and publish. Each side has five seats and starts with six units. A timer attempts to reinforce each lane every 30 seconds. Players control movement, the server resolves attacks automatically, and destroying the opposing crystal wins the match. Manual aiming and mid-match team changes still require additional support.
-
-You can also import [a projectile tower](docs/verification/projectile.json), [a cooperative delivery](docs/verification/courier.json), [a two-site round game](docs/verification/rounds.json), or [three synchronized performers](examples/ensemble.sdk.json). Edit the landmarks, interaction times, round outcomes, or joint keyframes and preview the changes. All examples use SDK 2. Loading one is an explicit import, independent of AI authoring.
-
-## Run your first world
-
-Use Python 3.9 or later. We recommend Python 3.11. The commands below use Bash or Zsh.
+You can try it without a model account. Use Python 3.9+ (3.11 recommended), Node.js 22+, and a WebGL 2 browser. Run these commands in Bash or Zsh. The password prompt hides your input.
 
 ```sh
 git clone https://github.com/bigbigegg/OpenGameFramework.git
@@ -46,43 +26,90 @@ cd OpenGameFramework
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r server/requirements.txt
-python -m examples.stars
-```
-
-[Golden Star Shower](examples/stars.sdk.json) uses two rules. When a player enters a first-floor office in Houde Building 1, five guides appear and the team starts an exploration quest. When the team reaches its third distinct office, night falls and golden stars rain down. The [example program](examples/stars.py) visits offices 1, 2, 1, and 3 to verify that repeat visits do not count twice. It then disables the rules and rolls back to verify that the completed quest is restored.
-
-## Run the local demo
-
-Keep the Python environment active. The demo requires Node.js 22+ and a browser with WebGL 2 support. The password prompt hides your input and keeps the password out of your shell history.
-
-```sh
 npm ci
 export OGF_ADMIN_PASSWORD="$(python -c 'from getpass import getpass; print(getpass("Set a local admin password: "))')"
 python -m server.app
 ```
 
-The demo interface and linked guides are currently in Chinese.
+The interface and detailed guides are in Chinese. The steps below include the labels you will see.
 
-1. Open the [local demo](http://127.0.0.1:8080/), enter the password you just set, leave the room number blank, and click **创建梦境** (Create room).
-2. Press **F2** to open the studio. Expand **手动工具** (Manual tools) and preview an example. To load your own work, choose **梦境清单 → 导入 JSON** (World inventory → Import JSON).
-3. Click **确认发布到当前房间** (Publish to this room). Press **Esc** to return to the scene and see the result.
-4. Press Ctrl+C in the terminal to stop the server. Run `unset OGF_ADMIN_PASSWORD` to clear the password from the current shell.
+1. Open the [local demo](http://127.0.0.1:8080/), enter your password, leave the room number blank, and click **创建梦境** (Create room). To invite a second player, check **允许其他管理员加入新房间** before creating the room.
+2. Press **F2** or click **找小愿** to open the studio. Expand **手动工具** (Manual tools), select **图书馆** (Library), and click **预览整栋变形起飞** (Preview takeoff). Only the owner sees the draft.
+3. Have everyone step clear of the building. Click **确认发布到当前房间** (Publish to this room). The studio closes automatically. The library assembles into a robot and lifts off over about 16 seconds, leaving the site empty. If the camera stays put, click **跟拍起飞** (Follow takeoff).
+4. Once everyone is clear of the site, press **F2**, reopen Manual tools, click **预览召回图书馆** (Preview recall), and publish again to bring the library back.
 
-The demo uses a simplified scene. The original game supplies the full campus GLB, lobby, other game modes, and administration dashboard. To integrate OGF into your game, see the [client guide](guides/client.md) and [map guide](guides/maps.md).
+To try multiplayer locally, sign in from another browser window on the same computer and enter the six-digit room number shown to the owner. Use **WASD** to move, drag with the left mouse button to look around, and hold **G** to interact when prompted. To stop the server, press Ctrl+C in the terminal and run `unset OGF_ADMIN_PASSWORD`.
 
-### Optional AI services
+## Try the examples
 
-OGF does not search your machine for credentials. Set the relevant environment variables before starting the server. Keep key files outside the repository and static directories, and grant read access only to the service account.
+In a new room, press **F2**, choose **梦境清单 → 导入 JSON** (World inventory → Import JSON), and paste the following rule. Click **生成预览** (Generate preview), then **确认发布到当前房间** (Publish).
 
-| Environment variable | Purpose |
-| --- | --- |
-| `WORLD_AGENT_KEY_FILE` | Path to the key file for the default chat service |
-| `WORLD_AGENT_URL` and `WORLD_AGENT_MODEL` | Select a compatible chat endpoint and model. Set `WORLD_AGENT_KEY` separately if required. Custom endpoints never receive the default service’s key file credentials. |
-| `WORLD_VOICE_KEY_FILE` | Path to the key file for optional character speech synthesis |
+```json
+{
+  "sdk": "2",
+  "title": "夜雪",
+  "vars": {},
+  "rules": [{
+    "when": "room.start",
+    "actions": [{"type": "atmosphere", "light": "night", "weather": "snow"}]
+  }]
+}
+```
 
-The chat service receives the request, recent messages, the world brief, selected edit history, the current work, and relevant scene context. The speech service receives dialogue lines. Both services may incur charges. See [service configuration and data handling](guides/extensions.md#服务端配置与隔离).
+**Press Esc to return to the scene. Night has fallen and snow is drifting down.** Import the same rule again, changing `snow` to `fireflies`. The snow continues during preview. Only after you publish do fireflies appear. In the studio, click **回滚至 v1** (Roll back to v1) to restore the snow.
 
-## How a request becomes gameplay
+For each example below, open the linked file, copy the entire JSON document, and follow the same import steps. Try each in a fresh room.
+
+| Example | What to do | What happens |
+| --- | --- | --- |
+| [Three dancers](examples/ensemble.sdk.json) | Publish in an open area and step to one side to see all three robots. | They alternate arm raises and nod, starting half a second apart. Eight beats at 120 BPM make a four-second loop. |
+| [Cooperative delivery](docs/verification/courier.json) | Hold G for one second at 胜券广场 to collect the handbook. Hold G for two seconds at 双塔棕榈道 to deliver it. | Teammates see a pickup notice. Delivery triggers snowfall and completes the challenge. |
+| [Projectile tower](docs/verification/projectile.json) | Enter the tower’s 18 m range, then move sideways after it fires. | The shot travels to your position at launch. A hit costs 8 HP. Move clear of the impact area to dodge. |
+| [Three-lane match](examples/lanes.sdk.json) | Join a team of up to five players, push down a lane, and destroy the enemy crystal. | Each side starts with two units per lane. Reinforcements are attempted every 30 seconds, subject to unit limits. |
+| [Two-site round game](docs/verification/rounds.json) | Bring at least one player per side. Attackers hold G for three seconds to deploy the core at either site. Defenders need five seconds to disarm it. | Deployment starts a 40-second countdown. Moving away or releasing G interrupts the action. The first team to win three rounds wins the match. |
+
+Players control movement. The server handles attacks automatically based on faction, range, and line of sight. Manual aiming and switching teams mid-match are currently unsupported. The example files are for explicit imports and tests. The assistant does not load them based on keywords.
+
+## Create with AI
+
+Free-form authoring requires a chat model. To use the default provider, store your DeepSeek API key in a single-line file outside the repository, readable only by the service account. **Restarting clears live rooms.** Save any work you want to keep with **梦境清单 → 复制脚本** (Copy script). Stop the server and run the following commands in the same shell, substituting your file path.
+
+```sh
+export WORLD_AGENT_KEY_FILE="$HOME/.config/ogf/deepseek.key"
+python -m server.app
+```
+
+Create a new room and press **F2**. Look for **AI 对话** (AI chat) below the input. If you see **小愿 · 本地对话** (Local chat), check the file path and [service configuration](guides/extensions.md#服务端配置与隔离). Local chat understands a limited set of commands. JSON imports still work.
+
+### Choreograph three dancers
+
+Type this request in an empty room and press **Enter** to send it.
+
+> Place three identical original robots in a row in front of me, three meters apart. Give them an eight-beat dance at 120 BPM. Start each robot half a second after the previous one and loop the dance. Keep their feet planted, alternate outward arm raises, and nod twice.
+
+Switch between robots in the draft and drag **动作预览** (Motion preview) to check their poses. Publish, then continue in the same room.
+
+> Keep the three robots, their positions, and the eight-beat choreography. Change the tempo to 96 BPM and keep the starts half a second apart.
+
+**Check the result.** The loop should now take five seconds instead of four. The start delays should still be 0, 0.5, and 1 second. The assistant uses the current work and conversation history. Generated designs can vary, so refine the draft before publishing. You can also double-click a location or object to give context to words like “here” or “it.”
+
+### Turn the same map into a three-lane battlefield
+
+Open another room and describe the teams, routes, and win condition together.
+
+> Put a destructible crystal at each of the east and west gates. Give each team five seats and spawn players near their own crystal. Send two units from each side down each of three different lanes at the start and every 30 seconds thereafter. Players and units attack enemies automatically. Destroy the opposing crystal to win.
+
+Check the three routes, both spawn locations, and both victory conditions in the draft. Then ask, “Set both crystals to 735 HP. Keep the routes and the spawn interval.” Compare the draft with the [complete three-lane rules](examples/lanes.sdk.json) to see how factions, routes, timers, and destruction events work together.
+
+### Other providers and speech
+
+For a compatible provider, set both `WORLD_AGENT_URL` (the full Chat Completions URL) and `WORLD_AGENT_MODEL`. Set `WORLD_AGENT_KEY` separately if required. A custom endpoint never inherits the default key file. Optional speech synthesis uses `WORLD_VOICE_KEY_FILE`. Chat requests include your prompt, recent messages, world brief, selected edit history, current work, and relevant scene context. Speech requests include dialogue lines. Both services may incur charges.
+
+## Integrate OGF
+
+To try just the Python runtime, run `python -m examples.stars` from the repository root after installing the Python dependencies. No browser is required. The program simulates visits to offices 1, 2, 1, and 3. The terminal reports five guides and shows progress moving through **1/3 → 2/3 → 2/3 → 3/3**. The third distinct office triggers a golden star shower. The program then disables the rules and rolls back to verify that the completed quest is restored.
+
+The [example code](examples/stars.py) shows how to send movement events to [RoomRuntime](server/extensions/runtime.py). Create one instance per room, validate the [rules](examples/stars.sdk.json) with `builder.validate()`, then call `activate()`. Queue movement with `enqueue()`, call `tick()` in the game loop, and send the state from `snapshot()` to clients in that room. See the [client guide](guides/client.md) for the browser integration.
 
 ```mermaid
 flowchart LR
